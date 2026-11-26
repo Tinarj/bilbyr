@@ -28,7 +28,11 @@ Imports:
     cassowaryr,
     dplyr,
     ggplot2,
+    ggraph,
+    grid,
+    igraph,
     purrr,
+    scales,
     tibble,
     tourr
 Roxygen: list(markdown = TRUE)
