@@ -18,9 +18,11 @@ scag_preprocess(data, scag = "stringy05", rescale = FALSE, ...)
 \value{
 An object of class \code{bilby_preprocess} containing:
 \describe{
-\item{pair_scores}{All variable pairs, scores and ranks.}
-\item{top_pairs}{Pairs retained above the largest gap.}
-\item{selected_vars}{Variables appearing in retained pairs.}
+\item{pair_scores}{Pairwise scagnostic scores and ranks.}
+\item{variable_scores}{Variable weights, relative merits,
+ranks, gaps and selection status.}
+\item{selected_vars}{Variables retained above the largest merit gap.}
+\item{top_pairs}{Pairs formed from selected variables.}
 \item{initial_bases}{A list of orthonormal p by 2 projection
 matrices, one for each retained variable pair, ordered
 by decreasing scagnostic score.}
@@ -28,9 +30,9 @@ by decreasing scagnostic score.}
 }
 }
 \description{
-Computes and ranks pairwise scagnostic scores.
-Selects high-scoring pairs using the largest consecutive
-score gap and retains all variables appearing in those pairs.
+Calculates pairwise scagnostic scores and ranks variables based
+on their total contribution to these scores. Variables are selected
+using the largest gap between consecutive relative merits.
 }
 \details{
 Constructs an initial orthonormal projection basis for each
