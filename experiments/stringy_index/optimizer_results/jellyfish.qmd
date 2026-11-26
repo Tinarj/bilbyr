@@ -1,5 +1,6 @@
 ---
 title: "Can Jellyfish recover the hidden cubic structure?"
+
 format:
   html:
     toc: true
@@ -10,10 +11,19 @@ format:
     number-sections: true
     geometry:
       - margin=1in
+
+fig-width: 6
+fig-height: 5
+fig-align: center
+
 execute:
   echo: true
   warning: false
   message: false
+
+knitr:
+  opts_chunk:
+    out.width: "70%"
 ---
 
 ## Aim of the experiment
@@ -68,7 +78,6 @@ The rotation preserves the total signal information: the full four-variable tran
 We therefore start with a **small angle (5°)**, and later test **45°**, where signal and nuisance are equally mixed in the observed coordinate pairs. Large angles near 90° mainly move the visible signal from `x1`–`x2` to `x3`–`x4`, rather than removing it. We will compare whether Jellyfish can recover the known signal plane and how much search effort is required, without assuming that a larger angle is inherently harder.
 
 
-
 ## Setup: one fixed 10D dataset
 
 ```{r}
@@ -89,14 +98,13 @@ X <- bilbyr::gen_hidden_stringy(
   n = n, p = p, pattern = pattern,
   theta = theta, seed = seed
 ) |> as.matrix()
+
 colnames(X) <- paste0("x", seq_len(p))
 
 results_dir <- here::here("experiments", "stringy_index", "optimizer_results")
 
-# Stringy05 index is used for the benchmark and the search.
-stringy_pp <- function(data) {
-  as.numeric(cassowaryr::sc_stringy05(data[, 1], data[, 2], rescale = TRUE))
-}
+# Calculate Stringy05 for x1 and x2
+# sc_stringy05(X[, 1], X[, 2], rescale = TRUE)
 ```
 
 ### Known recovery projection
@@ -122,8 +130,8 @@ A_true["x4", 2] <- -sin(theta)
 
 Z_true <- X %*% A_true
 Z_observed <- X[, c("x1", "x2"), drop = FALSE]
-ground_truth_score <- stringy_pp(Z_true)
-observed_score <- stringy_pp(Z_observed)
+ground_truth_score <- cassowaryr::sc_stringy05(Z_true[, 1], Z_true[, 2], rescale = TRUE)
+observed_score <- cassowaryr::sc_stringy05(Z_observed[, 1], Z_observed[, 2], rescale = TRUE)
 
 knitr::kable(
   tibble(
@@ -167,7 +175,7 @@ time_30 <- system.time({
   res_30 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish
     ),
@@ -181,8 +189,17 @@ best_history_30 <- res_30 |>
 
 best_row_30 <- best_history_30 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
+
 A_best_30 <- best_row_30$basis[[1]]
-best_score_30 <- stringy_pp(X %*% A_best_30)
+# Project the original data onto the best basis
+Z_best_30 <- X %*% A_best_30
+
+best_score_30 <- cassowaryr::sc_stringy05(
+  Z_best_30[, 1],
+  Z_best_30[, 2],
+  rescale = TRUE
+)
+
 
 saveRDS(
   list(
@@ -240,6 +257,8 @@ runtime_30 <- saved_30$runtime_seconds
 #| label: fig-jellyfish-gif-30
 #| echo: false
 #| fig-cap: "Jellyfish guided tour GIF: 30 jellies and 25 max tries."
+#| out-width: "50%"
+#| fig-align: center
 
 
 knitr::include_graphics(gif_file_30)
@@ -293,7 +312,7 @@ time_100 <- system.time({
   res_100 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 100,
@@ -314,7 +333,16 @@ best_row_100 <- best_history_100 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_100 <- best_row_100$basis[[1]]
-best_score_100 <- stringy_pp(X %*% A_best_100)
+
+# Project the original data onto the best basis
+Z_best_100 <- X %*% A_best_100
+
+best_score_100 <- cassowaryr::sc_stringy05(
+  Z_best_100[, 1],
+  Z_best_100[, 2],
+  rescale = TRUE
+)
+
 
 saveRDS(
   list(
@@ -376,7 +404,8 @@ runtime_100 <- saved_100$runtime_seconds
 #| label: fig-jellyfish-gif-100
 #| echo: false
 #| fig-cap: "Jellyfish guided tour: 100 jellies, 25 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_100)
 ```
@@ -417,7 +446,7 @@ time_300 <- system.time({
   res_300 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 300,
@@ -438,7 +467,15 @@ best_row_300 <- best_history_300 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_300 <- best_row_300$basis[[1]]
-best_score_300 <- stringy_pp(X %*% A_best_300)
+
+# Project the original data onto the best basis
+Z_best_300 <- X %*% A_best_300
+
+best_score_300 <- cassowaryr::sc_stringy05(
+  Z_best_300[, 1],
+  Z_best_300[, 2],
+  rescale = TRUE
+)
 
 saveRDS(
   list(
@@ -503,7 +540,8 @@ runtime_300 <- saved_300$runtime_seconds
 #| label: fig-jellyfish-gif-300
 #| echo: false
 #| fig-cap: "Jellyfish guided tour: 300 jellies, 25 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_300)
 ```
@@ -575,7 +613,7 @@ time_30_100 <- system.time({
   res_30_100 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 30,
@@ -596,7 +634,15 @@ best_row_30_100 <- best_history_30_100 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_30_100 <- best_row_30_100$basis[[1]]
-best_score_30_100 <- stringy_pp(X %*% A_best_30_100)
+
+Z_best_30_100 <- X %*% A_best_30_100
+
+best_score_30_100 <- cassowaryr::sc_stringy05(
+  Z_best_30_100[, 1],
+  Z_best_30_100[, 2],
+  rescale = TRUE
+)
+
 
 saveRDS(
   list(
@@ -664,7 +710,8 @@ runtime_30_100 <- saved_30_100$runtime_seconds
 #| label: fig-jellyfish-gif-30-100tries
 #| echo: false
 #| fig-cap: "Jellyfish guided tour: 30 jellies, 100 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_30_100)
 ```
@@ -734,7 +781,7 @@ time_100_100 <- system.time({
   res_100_100 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 100,
@@ -755,7 +802,14 @@ best_row_100_100 <- best_history_100_100 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_100_100 <- best_row_100_100$basis[[1]]
-best_score_100_100 <- stringy_pp(X %*% A_best_100_100)
+
+Z_best_100_100 <- X %*% A_best_100_100
+
+best_score_100_100 <- cassowaryr::sc_stringy05(
+  Z_best_100_100[, 1],
+  Z_best_100_100[, 2],
+  rescale = TRUE
+)
 
 saveRDS(
   list(
@@ -822,7 +876,8 @@ runtime_100_100 <- saved_100_100$runtime_seconds
 #| label: fig-jellyfish-gif-100-100tries
 #| echo: false
 #| fig-cap: "Jellyfish guided tour: 100 jellies, 100 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_100_100)
 ```
@@ -894,7 +949,7 @@ time_200_200 <- system.time({
   res_200_200 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 200,
@@ -915,7 +970,15 @@ best_row_200_200 <- best_history_200_200 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_200_200 <- best_row_200_200$basis[[1]]
-best_score_200_200 <- stringy_pp(X %*% A_best_200_200)
+
+Z_best_200_200 <- X %*% A_best_200_200
+
+best_score_200_200 <- cassowaryr::sc_stringy05(
+  Z_best_200_200[, 1],
+  Z_best_200_200[, 2],
+  rescale = TRUE
+)
+
 
 saveRDS(
   list(
@@ -982,7 +1045,8 @@ runtime_200_200 <- saved_200_200$runtime_seconds
 #| label: fig-jellyfish-gif-200-200tries
 #| echo: false
 #| fig-cap: "Jellyfish guided tour: 200 jellies, 200 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_200_200)
 ```
@@ -1079,7 +1143,7 @@ plot_scag_scree(preprocess_result)
 auto_selected <- preprocess_result$selected_vars
 
 # Additional variables known to contain signal in this simulation
-additional_vars <- c("x3", "x4")
+additional_vars <- c("x8", "x9")
 
 selected_vars_4d <- unique(c(auto_selected, additional_vars))
 
@@ -1103,7 +1167,7 @@ time_4d_30 <- system.time({
   res_4d_30 <- animate_xy(
     X_4d,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 30,
@@ -1124,7 +1188,15 @@ best_row_4d_30 <- best_history_4d_30 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_4d_30 <- best_row_4d_30$basis[[1]]
-best_score_4d_30 <- stringy_pp(X_4d %*% A_best_4d_30)
+
+Z_best_4d_30 <- X_4d %*% A_best_4d_30
+
+best_score_4d_30 <- cassowaryr::sc_stringy05(
+  Z_best_4d_30[, 1],
+  Z_best_4d_30[, 2],
+  rescale = TRUE
+)
+
 
 saveRDS(
   list(
@@ -1193,7 +1265,8 @@ runtime_4d_30 <- saved_4d_30$runtime_seconds
 #| label: fig-jellyfish-gif-4d-30
 #| echo: false
 #| fig-cap: "Jellyfish guided tour in 4D: 30 jellies, 25 max tries."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_4d_30)
 ```
@@ -1288,7 +1361,7 @@ time_informed_30 <- system.time({
   res_informed_30 <- animate_xy(
     X,
     guided_tour(
-      index_f = stringy_pp,
+      index_f = bilbyr::stringy05(rescale = TRUE),
       d = 2,
       search_f = search_jellyfish,
       n_jellies = 30,
@@ -1309,7 +1382,15 @@ best_row_informed_30 <- best_history_informed_30 |>
   dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
 
 A_best_informed_30 <- best_row_informed_30$basis[[1]]
-best_score_informed_30 <- stringy_pp(X %*% A_best_informed_30)
+
+Z_best_informed_30 <- X %*% A_best_informed_30
+
+best_score_informed_30 <- cassowaryr::sc_stringy05(
+  Z_best_informed_30[, 1],
+  Z_best_informed_30[, 2],
+  rescale = TRUE
+)
+
 
 initial_best_score_30 <- max(preprocess_result$top_pairs$value)
 
@@ -1393,7 +1474,8 @@ n_random_30 <- saved_informed_30$n_random
 #| label: fig-jellyfish-informed-gif-5deg
 #| echo: false
 #| fig-cap: "Jellyfish guided tour with scagnostic-informed initialisation."
-#| out-width: "80%"
+#| out-width: "50%"
+#| fig-align: center
 
 knitr::include_graphics(gif_file_informed_30)
 
@@ -1508,258 +1590,6 @@ comparison_all <- tibble::tibble(
 knitr::kable(
   comparison_all,
   caption = "Comparison of Jellyfish optimisation results and reference projections",
-  align = "c"
-)
-```
-
-
-## Experiment 8: Can preprocessing help Jellyfish recover the hidden cubic structure at 45°?
-
-In the previous experiments, we investigated Jellyfish's ability to recover the hidden cubic structure at a rotation angle of $5^\circ$ , where the signal was strongly represented in `x1` and `x2`. We observed that increasing the population size and maximum search attempts did not consistently improve optimisation performance. We also introduced scagnostic-based preprocessing to reduce the search space.
-
-We now increase the rotation angle to $45^\circ$, where the signal and noise have equal coefficient magnitudes:
-
-$$ \cos(45^\circ)=\sin(45^\circ)=\frac{1}{\sqrt{2}}\approx0.7071.$$
-
-
-We investigate whether `scag_preprocess()` can still identify interesting variable pairs and whether reducing the search space improves Jellyfish's performance.
-
-### Generate the hidden cubic dataset at $45^\circ$
-
-```{r}
-#| label: setup-45deg
-
-n <- 500
-p <- 10
-degrees_45 <- 45
-theta_45 <- degrees_45 * pi / 180
-
-X_45 <- bilbyr::gen_hidden_stringy(
-  n = n,
-  p = p,
-  pattern = "cubic",
-  theta = theta_45,
-  seed = 918
-) |>
-  as.matrix()
-
-colnames(X_45) <- paste0("x", seq_len(p))
-```
-
-### Visualise the observed and known recovery projections
-
-
-```{r}
-#| label: ground-truth-45deg
-
-A_true_45 <- matrix(0, nrow = p, ncol = 2)
-
-A_true_45[1, 1] <- cos(theta_45)
-A_true_45[3, 1] <- -sin(theta_45)
-
-A_true_45[2, 2] <- cos(theta_45)
-A_true_45[4, 2] <- -sin(theta_45)
-
-Z_true_45 <- X_45 %*% A_true_45
-Z_observed_45 <- X_45[, c("x1", "x2"), drop = FALSE]
-
-ground_truth_score_45 <- stringy_pp(Z_true_45)
-observed_score_45 <- stringy_pp(Z_observed_45)
-
-knitr::kable(
-  tibble::tibble(
-    View = c("Observed (x1, x2)", "Known recovery projection"),
-    Stringy05 = round(
-      c(observed_score_45, ground_truth_score_45), 4
-    )
-  ),
-  caption = "Observed and known recovery Stringy05 values at 45°",
-  align = "c"
-)
-```
-
-Visualise both projections:
-
-```{r}
-#| label: fig-reference-45deg
-#| fig-width: 10
-#| fig-height: 4.5
-
-dplyr::bind_rows(
-  tibble::tibble(
-    x = Z_observed_45[, 1],
-    y = Z_observed_45[, 2],
-    view = "Observed (x1, x2)"
-  ),
-  tibble::tibble(
-    x = Z_true_45[, 1],
-    y = Z_true_45[, 2],
-    view = "Known recovery"
-  )
-) |>
-  ggplot2::ggplot(ggplot2::aes(x, y)) +
-  ggplot2::geom_point(
-    size = 0.7, alpha = 0.65, colour = "#2679A8"
-  ) +
-  ggplot2::facet_wrap(~view, nrow = 1) +
-  ggplot2::coord_equal() +
-  ggplot2::theme_bw() +
-  ggplot2::theme(aspect.ratio = 1)
-```
-
-### Apply scagnostic preprocessing at $45^\circ$
-
-We now test whether `scag_preprocess()` can still identify the important variables when the signal and noise are equally mixed.
-
-```{r}
-#| label: preprocess-45deg
-
-preprocess_45 <- scag_preprocess(
-  X_45,
-  scag = "stringy05",
-  rescale = TRUE
-)
-
-preprocess_45
-```
-
-Show the interactive scree plot:
-
-```{r}
-#| label: scree-45deg
-
-plot_scag_scree(preprocess_45)
-```
-
-We now restrict the dataset to **`x2`, `x7`, `x3`, and `x4`**, the variables appearing in the two highest-ranked pairs identified by scagnostic preprocessing at $45^\circ$. We then apply Jellyfish to this reduced 4D dataset to investigate whether these variables can reveal the hidden cubic structure.
-
-```{r}
-#| label: prepare-preprocessed-4d-45deg
-
-selected_vars_45 <- c("x2", "x7", "x3", "x4")
-
-X_pre_45 <- X_45[, selected_vars_45, drop = FALSE]
-
-```
-
-```{r}
-#| label: run-jellyfish-preprocessed-45deg
-#| eval: false
-
-set.seed(1111)
-
-time_pre_45 <- system.time({
-  res_pre_45 <- animate_xy(
-    X_pre_45,
-    guided_tour(
-      index_f = stringy_pp,
-      d = 2,
-      search_f = search_jellyfish,
-      n_jellies = 30,
-      max.tries = 25
-    ),
-    max_frames = 100
-  )
-})
-
-runtime_pre_45 <- unname(time_pre_45["elapsed"])
-
-best_history_pre_45 <- res_pre_45 |>
-  dplyr::filter(info == "current_best")
-
-stopifnot(nrow(best_history_pre_45) > 0)
-
-best_row_pre_45 <- best_history_pre_45 |>
-  dplyr::slice_max(index_val, n = 1, with_ties = FALSE)
-
-A_best_pre_45 <- best_row_pre_45$basis[[1]]
-best_score_pre_45 <- stringy_pp(X_pre_45 %*% A_best_pre_45)
-
-saveRDS(
-  list(
-    history = best_history_pre_45,
-    best_basis = A_best_pre_45,
-    best_score = best_score_pre_45,
-    runtime_seconds = runtime_pre_45,
-    timing = time_pre_45,
-    n_jellies = 30,
-    max_tries = 25,
-    dimensions = ncol(X_pre_45),
-    selected_vars = selected_vars_45,
-    angle_deg = 45,
-    optimizer_seed = 1111
-  ),
-  file.path(
-    results_dir,
-    "jellyfish_cubic_45deg_preprocessed4D_30j_25tries_results.rds"
-  )
-)
-
-bases_pre_45 <- best_history_pre_45$basis
-bases_gif_pre_45 <- tourr::check_dup(bases_pre_45, 0.1)
-
-gif_file_pre_45 <- file.path(
-  results_dir,
-  "jellyfish_cubic_45deg_preprocessed4D_30j_25tries.gif"
-)
-
-tourr::render_gif(
-  data = X_pre_45,
-  tour_path = tourr::planned_tour(bases_gif_pre_45),
-  display = tourr::display_xy(),
-  gif_file = gif_file_pre_45,
-  frames = 100,
-  apf = 1 / 12
-)
-```
-
-
-```{r}
-#| label: load-jellyfish-preprocessed-45deg
-#| echo: false
-
-file_pre_45 <- file.path(
-  results_dir,
-  "jellyfish_cubic_45deg_preprocessed4D_30j_25tries_results.rds"
-)
-
-gif_file_pre_45 <- file.path(
-  results_dir,
-  "jellyfish_cubic_45deg_preprocessed4D_30j_25tries.gif"
-)
-
-
-saved_pre_45 <- readRDS(file_pre_45)
-
-A_best_pre_45 <- saved_pre_45$best_basis
-best_score_pre_45 <- saved_pre_45$best_score
-runtime_pre_45 <- saved_pre_45$runtime_seconds
-```
-
-### Display the saved GIF
-
-```{r}
-#| label: gif-jellyfish-preprocessed-45deg
-#| echo: false
-#| fig-cap: "Jellyfish guided tour using x2, x7, x3 and x4 at 45°."
-#| out-width: "80%"
-
-knitr::include_graphics(gif_file_pre_45)
-```
-```{r}
-#| label: runtime-jellyfish-preprocessed-45deg
-#| echo: false
-
-knitr::kable(
-  tibble::tibble(
-    Variables = "x2, x7, x3, x4",
-    Dimensions = ncol(X_pre_45),
-    Jellies = 30,
-    `Max tries` = 25,
-    `Runtime (seconds)` = round(runtime_pre_45, 2),
-    `Best Stringy05` = round(best_score_pre_45, 4)
-  ),
-  caption = "Jellyfish optimisation using the selected variables at 45°",
   align = "c"
 )
 ```

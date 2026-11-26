@@ -3,3 +3,4 @@
 export(gen_hidden_stringy)
 export(plot_scag_scree)
 export(scag_preprocess)
+export(stringy05)

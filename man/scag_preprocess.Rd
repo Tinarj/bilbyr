@@ -21,6 +21,9 @@ An object of class \code{bilby_preprocess} containing:
 \item{pair_scores}{All variable pairs, scores and ranks.}
 \item{top_pairs}{Pairs retained above the largest gap.}
 \item{selected_vars}{Variables appearing in retained pairs.}
+\item{initial_bases}{A list of orthonormal p by 2 projection
+matrices, one for each retained variable pair, ordered
+by decreasing scagnostic score.}
 \item{index}{The scagnostic used.}
 }
 }
@@ -29,11 +32,21 @@ Computes and ranks pairwise scagnostic scores.
 Selects high-scoring pairs using the largest consecutive
 score gap and retains all variables appearing in those pairs.
 }
+\details{
+Constructs an initial orthonormal projection basis for each
+retained pair. Each basis has p rows and two columns, where
+p is the number of numeric variables in the original dataset.
+These bases can be used to initialise projection pursuit
+searches from interesting pairwise projections.
+}
 \examples{
-scag_preprocess(
+result <- scag_preprocess(
   simple_stringy,
   scag = "stringy05",
   rescale = TRUE
 )
+
+result$selected_vars
+result$initial_bases
 
 }

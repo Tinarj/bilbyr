@@ -21,7 +21,7 @@ gen_hidden_stringy(
 
 \item{theta}{Rotation angle in radians (default pi / 4).}
 
-\item{seed}{Random seed (default 825).}
+\item{seed}{Random seed (default 918).}
 }
 \value{
 A tibble with n rows and p variables.
@@ -29,6 +29,8 @@ A tibble with n rows and p variables.
 \description{
 Generates nonlinear patterns hidden by mixing signal and Gaussian
 nuisance variables through orthogonal rotations.
+Additional irrelevant variables are generated from a standard
+Gaussian distribution.
 }
 \examples{
 dat <- gen_hidden_stringy()

@@ -2,12 +2,14 @@
 #'
 #' Generates nonlinear patterns hidden by mixing signal and Gaussian
 #' nuisance variables through orthogonal rotations.
+#' Additional irrelevant variables are generated from a standard
+#' Gaussian distribution.
 #'
 #' @param n Number of observations (default 500).
 #' @param p Number of variables (default 10).
 #' @param pattern One of "cubic", "quartic", "sine", or "two_moons".
 #' @param theta Rotation angle in radians (default pi / 4).
-#' @param seed Random seed (default 825).
+#' @param seed Random seed (default 918).
 #'
 #' @return A tibble with n rows and p variables.
 #'
@@ -51,7 +53,7 @@ gen_hidden_stringy <- function(
 
   } else {
 
-    t <- rnorm(n)
+    t <- runif(n, min = -1, max = 1)
 
     s1 <- t
 
@@ -69,8 +71,8 @@ gen_hidden_stringy <- function(
   s2 <- as.numeric(scale(s2))
 
   # Independent nuisance variables
-  n1 <- rnorm(n, sd = 1)
-  n2 <- rnorm(n, sd = 1)
+  n1 <- rnorm(n, mean = 0, sd = 1)
+  n2 <- rnorm(n, mean = 0, sd = 1)
 
   # Mix structure and nuisance variables
   x1 <-  cos(theta) * s1 + sin(theta) * n1
