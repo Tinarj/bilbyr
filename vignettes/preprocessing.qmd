@@ -1,75 +1,210 @@
 ---
 title: "Scagnostic-based preprocessing for projection pursuit"
-output: rmarkdown::html_vignette
-vignette: >
-  %\VignetteIndexEntry{Scagnostic-based preprocessing for projection pursuit}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8}
 format:
   html:
     toc: true
     toc-depth: 3
+    code-fold: true
+vignette: >
+  %\VignetteIndexEntry{Scagnostic-based preprocessing for projection pursuit}
+  %\VignetteEngine{quarto::html}
+  %\VignetteEncoding{UTF-8}
 execute:
-  echo: true
-code-fold: true
-warning: FALSE
-message: FALSE
+  warning: false
+  message: false
 ---
 
-```{r setup, include=FALSE}
+```{r}
+#| label: setup
 library(bilbyr)
 library(cassowaryr)
 library(dplyr)
 library(ggplot2)
+library(tourr)
 ```
 
 ## Why preprocess high-dimensional data?
 
-Finding interesting projections in high-dimensional data can be
-computationally challenging. Many candidate projections may resemble
-Gaussian noise, while informative structures may involve only a small
-subset of variables.
+Interesting structures in high-dimensional data, such as curves, clusters or unusual patterns, may be difficult to discover by examining individual variables. Pairwise scatterplots provide a useful starting point, but their number increases rapidly with dimensionality. For a dataset with $p$ variables, there are
 
-`bilbyr` provides `scag_preprocess()` to calculate a selected
-scagnostic for every pair of numeric variables and rank the pairs
-in descending order of their scores.
+$$
+\binom{p}{2} = \frac{p(p-1)}{2}
+$$
 
-These rankings provide an initial guide for projection-pursuit
-optimizers, potentially helping them prioritize informative regions
-of the search space.
+possible pairs. For example, 30 variables produce 435 pairwise views.
 
-## Exploring a real dataset
+The `scag_preprocess()` function in **bilbyr** uses scagnostics (scatterplot diagnostics) to score these views and identify promising variables. It can be used to prioritise interesting scatterplots for exploratory analysis, reduce the number of variables considered by a projection pursuit search, or construct informative initial projection bases for optimisation.
 
-We begin with the wide-format Datasaurus dataset from `cassowaryr`.
+The choice of scagnostic determines what is considered interesting. In this vignette, we use Stringy05 to search for elongated, curve-like structures, including nonlinear relationships that may not be apparent from correlation alone.
+
+## How does preprocessing work?
+
+First, a scagnostic score $s_{ij}$ is calculated for every pair of numeric variables. Each score contributes to the weight of both variables in that pair. The weight of variable $i$ is
+
+$$
+w_i = \sum_{j \ne i} s_{ij}.
+$$
+
+A variable that participates in several high-scoring pairs receives a larger weight. The weights are then normalised to obtain relative merits:
+
+$$
+m_i = \frac{w_i}{\sum_{k=1}^{p} w_k}.
+$$
+
+
+Variables are ranked by decreasing relative merit. For the ordered merits $m_{(1)} \geq \cdots \geq m_{(p)}$, the selection criterion is the largest consecutive gap:
+
+$$
+g_k = m_{(k)} - m_{(k+1)}, \qquad
+k^* = \operatorname*{arg\,max}_{1 \leq k < p} g_k.
+$$
+
+Variables with merits at least as large as $m_{(k^*)}$ are retained. Tied merits at the threshold are retained together. If there is no positive gap, all variables are retained.
+
+Finally, all pairs formed from retained variables are used to construct initial projection bases. For a retained pair $(i,j)$, its basis is
+
+$$
+B_{ij} = [e_i, e_j], \qquad B_{ij}^{\mathsf T}B_{ij}=I_2,
+$$
+
+where $e_i$ and $e_j$ are coordinate unit vectors in the original $p$-dimensional space. The resulting bases are ordered by decreasing pairwise scagnostic score.
+
+
+## Why is noise rescaling important?
+
+Throughout this vignette, we mostly use `rescale = TRUE` when
+calculating Stringy05. To understand why, we first need to consider
+what happens when high-dimensional data are projected into two
+dimensions.
+
+### Why do random projections often look Gaussian?
+
+As dimensionality increases, many random low-dimensional projections
+tend to resemble Gaussian distributions, even when the original
+variables are not Gaussian.
+
+This phenomenon is related to the Central Limit Theorem (CLT).
+Each projected variable is a weighted linear combination of the
+original variables:
+
+$$
+z_j = \sum_{i=1}^{p} a_{ij}x_i,
+$$
+
+where $p$ is the original dimensionality and $a_{ij}$ is the
+projection coefficient of variable $i$ along projected axis $j$.
+
+When many independent variables contribute to a projection, and no
+single variable dominates, the resulting distribution can become
+approximately Gaussian.
+
+To illustrate this, we generate independent variables from a uniform
+distribution and randomly project datasets of different dimensionalities
+into two dimensions. We use `basis_random()` from the `tourr` package
+to generate orthonormal projection bases.
 
 ```{r}
-data("datasaurus_dozen_wide", package = "cassowaryr")
+#| fig-align: center
 
-x <- datasaurus_dozen_wide[, c(
-  "star_x", "star_y",
-  "circle_x", "circle_y"
-)]
+set.seed(1050)
 
-prep <- scag_preprocess(
-  x,
-  scag = "stringy05",
-  rescale = TRUE,
-  binner = NULL,
-  out.rm = FALSE
+n <- 2000
+dimensions <- c(2, 5, 10, 30)
+
+projection_data <- lapply(dimensions, function(p) {
+
+  # Generate independent uniform variables
+  X <- matrix(runif(n * p, -1, 1), nrow = n)
+
+  # Generate a random orthonormal projection basis
+  basis <- tourr::basis_random(n = p, d = 2)
+
+  # Project into two dimensions
+  Z <- X %*% basis
+
+  data.frame(
+    z1 = Z[, 1],
+    z2 = Z[, 2],
+    projection = paste0(p, "D to 2D")
+  )
+}) |>
+  dplyr::bind_rows()
+
+projection_data$projection <- factor(
+  projection_data$projection,
+  levels = paste0(dimensions, "D to 2D")
 )
 
-prep$pair_scores
+ggplot(projection_data, aes(z1, z2)) +
+  geom_point(size = 0.6, alpha = 0.4, colour = "#168F88") +
+  facet_wrap(~projection, ncol = 2) +
+  coord_fixed() +
+  labs(
+    title = "Random projections of uniform data",
+    subtitle = "Increasing the original dimensionality"
+  ) +
+  theme_bw() +
+  theme(aspect.ratio = 1,
+         axis.title = element_blank(),
+        axis.ticks = element_blank(),
+        axis.text = element_blank())
 ```
 
-The function evaluates every unique variable pair and places the
-highest-scoring pair first. This allows us to identify potentially
-interesting bivariate views without manually inspecting every
-scatterplot.
+Although all original variables are uniformly distributed, the
+projected distributions tend to become more Gaussian-like as the
+original dimensionality increases.
 
-## Can preprocessing recover a hidden pattern?
+In the two-dimensional case, the projection simply rotates or
+reflects the original uniform distribution. As more variables
+contribute to each projected axis, the sharp boundaries become
+less apparent, and the distribution tends to become more
+concentrated around its centre.
 
-We now generate an eight-dimensional dataset containing six Gaussian
-noise variables and a sine-wave relationship hidden in `V3` and `V4`.
+This does not mean that every high-dimensional projection is
+Gaussian. However, it explains why many random views encountered
+during projection pursuit may resemble Gaussian noise.
+
+### Rescaling Stringy05
+
+Ideally, a projection pursuit index should assign high scores to
+interesting structures and low scores to unstructured noise.
+
+However, the original Stringy05 index can assign positive scores
+to Gaussian noise, even when no meaningful stringy structure exists.
+
+To reduce this effect, a sample-size-dependent noise cutoff was
+estimated by fitting a curve to the empirical 95th percentiles
+of Stringy05 scores obtained from Gaussian simulations:
+
+$$
+l(n) = 0.05 + \frac{3.86}{\sqrt{n}},
+$$
+
+where $n$ is the number of observations.
+
+The rescaled Stringy05 index is defined as
+
+$$
+S^* = \max\left(0, \frac{S-l(n)}{1-l(n)}\right),
+$$
+
+where $S$ is the original Stringy05 score and $S^*$ is the
+rescaled score.
+
+Scores at or below the estimated Gaussian-noise cutoff become
+zero, while scores above the cutoff are rescaled to remain
+between zero and one.
+
+This is particularly useful for preprocessing because variable
+weights are calculated by summing pairwise scagnostic scores.
+Without rescaling, many small positive noise scores could
+accumulate and influence the relative merits of variables.
+
+### Comparing original and rescaled Stringy05
+
+To illustrate the effect of rescaling, we generate eight independent
+Gaussian variables containing no underlying signal and apply
+preprocessing with and without rescaling.
 
 ```{r}
 set.seed(1050)
@@ -77,150 +212,173 @@ set.seed(1050)
 n <- 500
 p <- 8
 
-X <- as.data.frame(matrix(rnorm(n * p), ncol = p))
-names(X) <- paste0("V", 1:p)
-
-t <- seq(-1, 1, length.out = n)
-
-X$V3 <- t + rnorm(n, sd = 0.005)
-X$V4 <- sin(2 * pi * t) + rnorm(n, sd = 0.005)
-
-ggplot(X, aes(V3, V4)) +
-  geom_point(size = 0.6) +
-  theme(aspect.ratio = 1) +
-  theme_bw()
-```
-
-The relationship is clearly visible when the correct variables are
-plotted, but it is hidden among the other dimensions.
-
-We apply preprocessing using rescaled Stringy05 index:
-
-```{r}
-prep_signal <- scag_preprocess(
-  X,
-  scag = "stringy05",
-  rescale = TRUE,
-  binner = NULL,
-  out.rm = FALSE
-)
-
-head(prep_signal$pair_scores, 10)
-```
-
-We can examine the ranking of the true signal directly:
-
-```{r}
-signal_rank <- prep_signal$pair_scores |>
-  filter(var1 == "V3", var2 == "V4")
-
-signal_rank
-```
-
-For this simulation, the sine-wave pair receives rank
-`r signal_rank$rank` out of `r choose(p, 2)` possible pairs.
-
-A high ranking indicates that preprocessing successfully prioritizes
-the hidden structure. However, this result depends on the pattern,
-noise level, and scagnostic used; recovering every interesting
-structure is not guaranteed.
-
-## Why is noise rescaling important?
-
-A useful projection pursuit index (PPI) should assign high scores to
-interesting patterns and comparatively low scores to unstructured
-noise.
-
-This is particularly important in high-dimensional data, where
-exploring many projections can produce numerous approximately
-Gaussian bivariate views.
-
-The original Stringy05 index can assign positive scores to Gaussian
-noise. To account for this, we use a sample-size-dependent noise
-cutoff estimated from the 95th percentile of Gaussian simulations:
-
-$$
-l(n) = 0.05 + \frac{3.86}{\sqrt{n}}.
-$$
-
-The rescaled score is
-
-$$
-S^* = \max\left(0,\frac{S-l(n)}{1-l(n)}\right).
-$$
-
-Scores below the estimated cutoff become zero, while scores above
-it remain positive after rescaling.
-
-### Comparing original and rescaled Stringy05
-
-We generate eight independent Gaussian noise variables and evaluate
-both versions on exactly the same data.
-
-```{r}
-set.seed(1050)
-
 X_noise <- as.data.frame(matrix(rnorm(n * p), ncol = p))
-names(X_noise) <- paste0("V", 1:p)
+names(X_noise) <- paste0("V", seq_len(p))
 
 prep_raw <- scag_preprocess(
   X_noise,
   scag = "stringy05",
-  rescale = FALSE,
-  binner = NULL,
-  out.rm = FALSE
+  rescale = FALSE
 )
 
 prep_rescaled <- scag_preprocess(
   X_noise,
   scag = "stringy05",
-  rescale = TRUE,
-  binner = NULL,
-  out.rm = FALSE
+  rescale = TRUE
 )
 ```
 
-Join the results to compare the two scores for each pair:
+We compare the original and rescaled scores for each variable pair.
 
 ```{r}
 comparison <- prep_raw$pair_scores |>
-  select(var1, var2, raw = score) |>
+  select(var1, var2, raw = value) |>
   inner_join(
     prep_rescaled$pair_scores |>
-      select(var1, var2, rescaled = score),
+      select(var1, var2, rescaled = value),
     by = c("var1", "var2")
   )
 
 comparison
 ```
 
+The effect of rescaling can also be visualised using the interactive
+scree plots.
+
+```{r}
+plot_scag_scree(prep_raw) |>
+  plotly::layout(title = "Original Stringy05 scores")
+```
+
+```{r}
+plot_scag_scree(prep_rescaled) |>
+  plotly::layout(title = "Rescaled Stringy05 scores")
+```
+
+Rescaling suppresses weak noise scores, reducing their contribution
+to variable weights and allowing stronger relationships to stand out
+more clearly.
+
+For these reasons, we use `rescale = TRUE` in most of the
+following examples to reduce the influence of Gaussian noise
+when identifying promising variables and projections.
 
 
+## Example 1: Finding interesting views in `simple_stringy`
 
-Rescaling suppresses scores that fall below the estimated
-Gaussian-noise threshold, reducing the prominence of these views.
-It does not guarantee that every noise view receives a zero score:
-the cutoff is calibrated for individual Gaussian views, and some
-noise pairs may exceed it by chance.
+We next use the built-in `simple_stringy` dataset to demonstrate how preprocessing helps explore pairwise structures without running an optimiser.
 
-Because all pairs have the same sample size, rescaling preserves
-their score ordering except where values are tied at zero.
+```{r}
+result <- scag_preprocess(
+  simple_stringy,
+  scag = "stringy05",
+  rescale = TRUE
+)
 
-## Implications for projection pursuit
+head(result$pair_scores)
+result$variable_scores
+result$selected_vars
+```
 
-These experiments illustrate two complementary goals of preprocessing:
-prioritizing structured variable pairs and suppressing the scores of
-unstructured Gaussian views.
+The pair scores identify the most promising coordinate views, while the variable scores summarise how much each variable contributes across all pairs. Rescaling Stringy05 helps account for its sample-size-dependent noise baseline.
 
-In projection pursuit, assigning low scores to noise-like views may
-reduce their attractiveness to an optimizer, allowing more search
-effort to be directed toward interesting structures. The highest-ranked
-pairs could also provide informed starting projections.
+The highest-scoring pair can be inspected directly:
 
-However, pairwise preprocessing considers only coordinate-aligned
-views. Interesting structures may exist in combinations of variables
-that are not apparent in any original pair. Therefore, pair rankings
-are intended to guide, rather than replace, the optimizer's search.
+```{r}
+best <- result$pair_scores[1, ]
 
-Whether preprocessing improves optimization speed and recovery will
-be evaluated separately through repeated simulations.
+ggplot(simple_stringy, aes(x = .data[[best$var1]],
+                           y = .data[[best$var2]])) +
+  geom_point(alpha = 0.6) +
+  labs(x = best$var1, y = best$var2,
+       title = "Highest-scoring pairwise view") +
+  theme_bw() +
+  theme(aspect.ratio = 1)
+```
+
+### Visualising the preprocessing results
+
+Three complementary plots help explain the results.
+
+**Interactive scree plot.** Scores are ordered from highest to lowest. Hover over a point to inspect the pair, its rank, score and selection status. 
+
+```{r}
+plot_scag_scree(result)
+```
+
+
+**UpSet plot.** The bars represent the highest pairwise scores, and the connected dots identify the two variables in each pair. Variables are ordered by relative merit, making it easier to see which variables repeatedly participate in interesting views.
+
+```{r}
+#| fig-width: 7
+#| fig-height: 6
+plot_scag_upset(result, top_n = 10)
+```
+
+**Network plot.** Variables are represented by nodes and positive-scoring pairs by edges. Larger nodes indicate higher relative merits, thicker edges indicate higher pairwise scores, and colours distinguish retained variables and pairs from other ones.
+
+```{r}
+#| fig-width: 7
+#| fig-height: 6
+set.seed(918)
+if (any(result$pair_scores$value > 0)) {
+  plot_scag_network(result, top_n = 10)
+}
+```
+
+The `top_n` argument limits the displayed pairs in the UpSet and network plots, not the pairs used to calculate variable merits.
+
+## Example 2: Preprocessing before projection pursuit
+
+The `gen_hidden_stringy()` function generates data with a known nonlinear structure hidden by an orthogonal rotation. Here, a cubic pattern is mixed across four variables, and six additional Gaussian nuisance variables are included.
+
+```{r}
+X <- gen_hidden_stringy(
+  n = 500, p = 10, pattern = "cubic",
+  theta = pi / 36, seed = 918
+)
+
+hidden <- scag_preprocess(X, scag = "stringy05", rescale = TRUE)
+
+hidden$variable_scores
+hidden$selected_vars
+```
+
+```{r}
+plot_scag_scree(hidden)
+```
+
+```{r}
+#| fig-width: 7
+#| fig-height: 6
+plot_scag_upset(hidden, top_n = 10)
+```
+
+```{r}
+#| fig-width: 7
+#| fig-height: 6
+set.seed(918)
+if (any(hidden$pair_scores$value > 0)) {
+  plot_scag_network(hidden, top_n = 10)
+}
+```
+
+
+## **Two ways to use preprocessing before optimisation**
+
+Preprocessing results can be used in two complementary ways:
+
+- **Reduce the search space:** retain only the selected variables, provided there are enough dimensions for the intended projection.
+- **Warm-start the search:** use the supplied orthonormal initial bases as promising starting projections for the optimiser in the original high-dimensional space.
+
+**These strategies can be used independently or together to guide the optimisation towards interesting structures.**
+
+
+## **Implications for projection pursuit**
+
+Scagnostic-based preprocessing provides a practical link between exploratory data analysis and projection pursuit. Pairwise scores identify promising views, relative merits highlight informative variables, and the initial orthonormal bases provide a **warm start for optimisation**.
+
+While reducing dimensionality can improve computational efficiency, it may also remove variables necessary to recover hidden structures. Warm-starting the optimiser in the original high-dimensional space avoids this risk while guiding the search towards promising projections.
+
+Preprocessing is intended to guide, rather than replace, optimisation. Its potential benefits in improving optimisation speed and structure recovery should be evaluated through repeated simulations.
+

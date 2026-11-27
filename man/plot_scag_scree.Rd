@@ -7,33 +7,19 @@
 plot_scag_scree(x)
 }
 \arguments{
-\item{x}{An object of class \code{bilby_preprocess} returned by
-\code{scag_preprocess()}.}
+\item{x}{An object returned by scag_preprocess().}
 }
 \value{
-An interactive \code{plotly} scree plot.
+An interactive plotly scree plot.
 }
 \description{
-Visualizes the ranked pairwise scagnostic scores obtained from
-\code{scag_preprocess()}. Variable pairs are ordered from highest
-to lowest scagnostic value, and a dashed vertical line marks
-the largest consecutive gap used for variable selection.
-}
-\details{
-Hovering over each point displays the variable pair, its rank,
-scagnostic value, and whether the pair was selected.
-Selected pairs are highlighted, while the remaining pairs
-are shown in a different colour.
+Displays ranked pairwise scagnostic scores, highlighting pairs
+formed from selected variables.
 }
 \examples{
-\dontrun{
-result <- scag_preprocess(
-  simple_stringy,
-  scag = "stringy05",
-  rescale = TRUE
-)
-
+X <- gen_hidden_stringy(n = 500, p = 10, pattern = "cubic",
+                       theta = pi/36, seed = 918)
+result <- scag_preprocess(X, rescale = TRUE)
 plot_scag_scree(result)
-}
 
 }

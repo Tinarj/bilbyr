@@ -75,6 +75,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="preprocessing_files/libs/bootstrap/bootstrap.min.js"></script>
 <link href="preprocessing_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="preprocessing_files/libs/bootstrap/bootstrap-917079515d91bccb85b543faf8aa8bb6.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="preprocessing_files/libs/htmltools-fill-0.5.9/fill.css" rel="stylesheet">
+<script src="preprocessing_files/libs/htmlwidgets-1.6.4/htmlwidgets.js"></script>
+<script src="preprocessing_files/libs/plotly-binding-4.12.1/plotly.js"></script>
+<script src="preprocessing_files/libs/typedarray-0.1/typedarray.min.js"></script>
+<script src="preprocessing_files/libs/jquery-3.5.1/jquery.min.js"></script>
+<link href="preprocessing_files/libs/crosstalk-1.2.2/css/crosstalk.min.css" rel="stylesheet">
+<script src="preprocessing_files/libs/crosstalk-1.2.2/js/crosstalk.min.js"></script>
+<link href="preprocessing_files/libs/plotly-htmlwidgets-css-2.25.2/plotly-htmlwidgets.css" rel="stylesheet">
+<script src="preprocessing_files/libs/plotly-main-2.25.2/plotly-latest.min.js"></script>
 
   <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
   <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
@@ -117,13 +126,20 @@ window.Quarto = {
    
   <ul>
   <li><a href="#why-preprocess-high-dimensional-data" id="toc-why-preprocess-high-dimensional-data" class="nav-link active" data-scroll-target="#why-preprocess-high-dimensional-data">Why preprocess high-dimensional data?</a></li>
-  <li><a href="#exploring-a-real-dataset" id="toc-exploring-a-real-dataset" class="nav-link" data-scroll-target="#exploring-a-real-dataset">Exploring a real dataset</a></li>
-  <li><a href="#can-preprocessing-recover-a-hidden-pattern" id="toc-can-preprocessing-recover-a-hidden-pattern" class="nav-link" data-scroll-target="#can-preprocessing-recover-a-hidden-pattern">Can preprocessing recover a hidden pattern?</a></li>
+  <li><a href="#how-does-preprocessing-work" id="toc-how-does-preprocessing-work" class="nav-link" data-scroll-target="#how-does-preprocessing-work">How does preprocessing work?</a></li>
   <li><a href="#why-is-noise-rescaling-important" id="toc-why-is-noise-rescaling-important" class="nav-link" data-scroll-target="#why-is-noise-rescaling-important">Why is noise rescaling important?</a>
   <ul class="collapse">
+  <li><a href="#why-do-random-projections-often-look-gaussian" id="toc-why-do-random-projections-often-look-gaussian" class="nav-link" data-scroll-target="#why-do-random-projections-often-look-gaussian">Why do random projections often look Gaussian?</a></li>
+  <li><a href="#rescaling-stringy05" id="toc-rescaling-stringy05" class="nav-link" data-scroll-target="#rescaling-stringy05">Rescaling Stringy05</a></li>
   <li><a href="#comparing-original-and-rescaled-stringy05" id="toc-comparing-original-and-rescaled-stringy05" class="nav-link" data-scroll-target="#comparing-original-and-rescaled-stringy05">Comparing original and rescaled Stringy05</a></li>
   </ul></li>
-  <li><a href="#implications-for-projection-pursuit" id="toc-implications-for-projection-pursuit" class="nav-link" data-scroll-target="#implications-for-projection-pursuit">Implications for projection pursuit</a></li>
+  <li><a href="#example-1-finding-interesting-views-in-simple_stringy" id="toc-example-1-finding-interesting-views-in-simple_stringy" class="nav-link" data-scroll-target="#example-1-finding-interesting-views-in-simple_stringy">Example 1: Finding interesting views in <code>simple_stringy</code></a>
+  <ul class="collapse">
+  <li><a href="#visualising-the-preprocessing-results" id="toc-visualising-the-preprocessing-results" class="nav-link" data-scroll-target="#visualising-the-preprocessing-results">Visualising the preprocessing results</a></li>
+  </ul></li>
+  <li><a href="#example-2-preprocessing-before-projection-pursuit" id="toc-example-2-preprocessing-before-projection-pursuit" class="nav-link" data-scroll-target="#example-2-preprocessing-before-projection-pursuit">Example 2: Preprocessing before projection pursuit</a></li>
+  <li><a href="#two-ways-to-use-preprocessing-before-optimisation" id="toc-two-ways-to-use-preprocessing-before-optimisation" class="nav-link" data-scroll-target="#two-ways-to-use-preprocessing-before-optimisation"><strong>Two ways to use preprocessing before optimisation</strong></a></li>
+  <li><a href="#implications-for-projection-pursuit" id="toc-implications-for-projection-pursuit" class="nav-link" data-scroll-target="#implications-for-projection-pursuit"><strong>Implications for projection pursuit</strong></a></li>
   </ul>
 </nav>
 </div>
@@ -148,52 +164,139 @@ window.Quarto = {
 </header>
 
 
-<section id="why-preprocess-high-dimensional-data" class="level2">
-<h2 class="anchored" data-anchor-id="why-preprocess-high-dimensional-data">Why preprocess high-dimensional data?</h2>
-<p>Finding interesting projections in high-dimensional data can be computationally challenging. Many candidate projections may resemble Gaussian noise, while informative structures may involve only a small subset of variables.</p>
-<p><code>bilbyr</code> provides <code>scag_preprocess()</code> to calculate a selected scagnostic for every pair of numeric variables and rank the pairs in descending order of their scores.</p>
-<p>These rankings provide an initial guide for projection-pursuit optimizers, potentially helping them prioritize informative regions of the search space.</p>
-</section>
-<section id="exploring-a-real-dataset" class="level2">
-<h2 class="anchored" data-anchor-id="exploring-a-real-dataset">Exploring a real dataset</h2>
-<p>We begin with the wide-format Datasaurus dataset from <code>cassowaryr</code>.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">data</span>(<span class="st">"datasaurus_dozen_wide"</span>, <span class="at">package =</span> <span class="st">"cassowaryr"</span>)</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>x <span class="ot">&lt;-</span> datasaurus_dozen_wide[, <span class="fu">c</span>(</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"star_x"</span>, <span class="st">"star_y"</span>,</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"circle_x"</span>, <span class="st">"circle_y"</span></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)]</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>prep <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  x,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">binner =</span> <span class="cn">NULL</span>,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">out.rm =</span> <span class="cn">FALSE</span></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>prep<span class="sc">$</span>pair_scores</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(bilbyr)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(cassowaryr)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tourr)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 6 × 4
-  var1     var2     score  rank
-  &lt;chr&gt;    &lt;chr&gt;    &lt;dbl&gt; &lt;int&gt;
-1 circle_x circle_y 0.916     1
-2 star_x   star_y   0.687     2
-3 star_x   circle_y 0.405     3
-4 star_y   circle_y 0.374     4
-5 star_x   circle_x 0.236     5
-6 star_y   circle_x 0.180     6</code></pre>
 </div>
-</div>
-<p>The function evaluates every unique variable pair and places the highest-scoring pair first. This allows us to identify potentially interesting bivariate views without manually inspecting every scatterplot.</p>
+<section id="why-preprocess-high-dimensional-data" class="level2">
+<h2 class="anchored" data-anchor-id="why-preprocess-high-dimensional-data">Why preprocess high-dimensional data?</h2>
+<p>Interesting structures in high-dimensional data, such as curves, clusters or unusual patterns, may be difficult to discover by examining individual variables. Pairwise scatterplots provide a useful starting point, but their number increases rapidly with dimensionality. For a dataset with <span class="math inline">\(p\)</span> variables, there are</p>
+<p><span class="math display">\[
+\binom{p}{2} = \frac{p(p-1)}{2}
+\]</span></p>
+<p>possible pairs. For example, 30 variables produce 435 pairwise views.</p>
+<p>The <code>scag_preprocess()</code> function in <strong>bilbyr</strong> uses scagnostics (scatterplot diagnostics) to score these views and identify promising variables. It can be used to prioritise interesting scatterplots for exploratory analysis, reduce the number of variables considered by a projection pursuit search, or construct informative initial projection bases for optimisation.</p>
+<p>The choice of scagnostic determines what is considered interesting. In this vignette, we use Stringy05 to search for elongated, curve-like structures, including nonlinear relationships that may not be apparent from correlation alone.</p>
 </section>
-<section id="can-preprocessing-recover-a-hidden-pattern" class="level2">
-<h2 class="anchored" data-anchor-id="can-preprocessing-recover-a-hidden-pattern">Can preprocessing recover a hidden pattern?</h2>
-<p>We now generate an eight-dimensional dataset containing six Gaussian noise variables and a sine-wave relationship hidden in <code>V3</code> and <code>V4</code>.</p>
+<section id="how-does-preprocessing-work" class="level2">
+<h2 class="anchored" data-anchor-id="how-does-preprocessing-work">How does preprocessing work?</h2>
+<p>First, a scagnostic score <span class="math inline">\(s_{ij}\)</span> is calculated for every pair of numeric variables. Each score contributes to the weight of both variables in that pair. The weight of variable <span class="math inline">\(i\)</span> is</p>
+<p><span class="math display">\[
+w_i = \sum_{j \ne i} s_{ij}.
+\]</span></p>
+<p>A variable that participates in several high-scoring pairs receives a larger weight. The weights are then normalised to obtain relative merits:</p>
+<p><span class="math display">\[
+m_i = \frac{w_i}{\sum_{k=1}^{p} w_k}.
+\]</span></p>
+<p>Variables are ranked by decreasing relative merit. For the ordered merits <span class="math inline">\(m_{(1)} \geq \cdots \geq m_{(p)}\)</span>, the selection criterion is the largest consecutive gap:</p>
+<p><span class="math display">\[
+g_k = m_{(k)} - m_{(k+1)}, \qquad
+k^* = \operatorname*{arg\,max}_{1 \leq k &lt; p} g_k.
+\]</span></p>
+<p>Variables with merits at least as large as <span class="math inline">\(m_{(k^*)}\)</span> are retained. Tied merits at the threshold are retained together. If there is no positive gap, all variables are retained.</p>
+<p>Finally, all pairs formed from retained variables are used to construct initial projection bases. For a retained pair <span class="math inline">\((i,j)\)</span>, its basis is</p>
+<p><span class="math display">\[
+B_{ij} = [e_i, e_j], \qquad B_{ij}^{\mathsf T}B_{ij}=I_2,
+\]</span></p>
+<p>where <span class="math inline">\(e_i\)</span> and <span class="math inline">\(e_j\)</span> are coordinate unit vectors in the original <span class="math inline">\(p\)</span>-dimensional space. The resulting bases are ordered by decreasing pairwise scagnostic score.</p>
+</section>
+<section id="why-is-noise-rescaling-important" class="level2">
+<h2 class="anchored" data-anchor-id="why-is-noise-rescaling-important">Why is noise rescaling important?</h2>
+<p>Throughout this vignette, we mostly use <code>rescale = TRUE</code> when calculating Stringy05. To understand why, we first need to consider what happens when high-dimensional data are projected into two dimensions.</p>
+<section id="why-do-random-projections-often-look-gaussian" class="level3">
+<h3 class="anchored" data-anchor-id="why-do-random-projections-often-look-gaussian">Why do random projections often look Gaussian?</h3>
+<p>As dimensionality increases, many random low-dimensional projections tend to resemble Gaussian distributions, even when the original variables are not Gaussian.</p>
+<p>This phenomenon is related to the Central Limit Theorem (CLT). Each projected variable is a weighted linear combination of the original variables:</p>
+<p><span class="math display">\[
+z_j = \sum_{i=1}^{p} a_{ij}x_i,
+\]</span></p>
+<p>where <span class="math inline">\(p\)</span> is the original dimensionality and <span class="math inline">\(a_{ij}\)</span> is the projection coefficient of variable <span class="math inline">\(i\)</span> along projected axis <span class="math inline">\(j\)</span>.</p>
+<p>When many independent variables contribute to a projection, and no single variable dominates, the resulting distribution can become approximately Gaussian.</p>
+<p>To illustrate this, we generate independent variables from a uniform distribution and randomly project datasets of different dimensionalities into two dimensions. We use <code>basis_random()</code> from the <code>tourr</code> package to generate orthonormal projection bases.</p>
+<div class="cell" data-layout-align="center">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1050</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">2000</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>dimensions <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">2</span>, <span class="dv">5</span>, <span class="dv">10</span>, <span class="dv">30</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>projection_data <span class="ot">&lt;-</span> <span class="fu">lapply</span>(dimensions, <span class="cf">function</span>(p) {</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Generate independent uniform variables</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  X <span class="ot">&lt;-</span> <span class="fu">matrix</span>(<span class="fu">runif</span>(n <span class="sc">*</span> p, <span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>), <span class="at">nrow =</span> n)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Generate a random orthonormal projection basis</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  basis <span class="ot">&lt;-</span> tourr<span class="sc">::</span><span class="fu">basis_random</span>(<span class="at">n =</span> p, <span class="at">d =</span> <span class="dv">2</span>)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Project into two dimensions</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>  Z <span class="ot">&lt;-</span> X <span class="sc">%*%</span> basis</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">z1 =</span> Z[, <span class="dv">1</span>],</span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">z2 =</span> Z[, <span class="dv">2</span>],</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">projection =</span> <span class="fu">paste0</span>(p, <span class="st">"D to 2D"</span>)</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>}) <span class="sc">|&gt;</span></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">bind_rows</span>()</span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>projection_data<span class="sc">$</span>projection <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>  projection_data<span class="sc">$</span>projection,</span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">levels =</span> <span class="fu">paste0</span>(dimensions, <span class="st">"D to 2D"</span>)</span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(projection_data, <span class="fu">aes</span>(z1, z2)) <span class="sc">+</span></span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="fl">0.6</span>, <span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">colour =</span> <span class="st">"#168F88"</span>) <span class="sc">+</span></span>
+<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>projection, <span class="at">ncol =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">coord_fixed</span>() <span class="sc">+</span></span>
+<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(</span>
+<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a>    <span class="at">title =</span> <span class="st">"Random projections of uniform data"</span>,</span>
+<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a>    <span class="at">subtitle =</span> <span class="st">"Increasing the original dimensionality"</span></span>
+<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">+</span></span>
+<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>() <span class="sc">+</span></span>
+<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> <span class="dv">1</span>,</span>
+<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>         <span class="at">axis.title =</span> <span class="fu">element_blank</span>(),</span>
+<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>        <span class="at">axis.ticks =</span> <span class="fu">element_blank</span>(),</span>
+<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a>        <span class="at">axis.text =</span> <span class="fu">element_blank</span>())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-1-1.png" class="img-fluid quarto-figure quarto-figure-center figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>Although all original variables are uniformly distributed, the projected distributions tend to become more Gaussian-like as the original dimensionality increases.</p>
+<p>In the two-dimensional case, the projection simply rotates or reflects the original uniform distribution. As more variables contribute to each projected axis, the sharp boundaries become less apparent, and the distribution tends to become more concentrated around its centre.</p>
+<p>This does not mean that every high-dimensional projection is Gaussian. However, it explains why many random views encountered during projection pursuit may resemble Gaussian noise.</p>
+</section>
+<section id="rescaling-stringy05" class="level3">
+<h3 class="anchored" data-anchor-id="rescaling-stringy05">Rescaling Stringy05</h3>
+<p>Ideally, a projection pursuit index should assign high scores to interesting structures and low scores to unstructured noise.</p>
+<p>However, the original Stringy05 index can assign positive scores to Gaussian noise, even when no meaningful stringy structure exists.</p>
+<p>To reduce this effect, a sample-size-dependent noise cutoff was estimated by fitting a curve to the empirical 95th percentiles of Stringy05 scores obtained from Gaussian simulations:</p>
+<p><span class="math display">\[
+l(n) = 0.05 + \frac{3.86}{\sqrt{n}},
+\]</span></p>
+<p>where <span class="math inline">\(n\)</span> is the number of observations.</p>
+<p>The rescaled Stringy05 index is defined as</p>
+<p><span class="math display">\[
+S^* = \max\left(0, \frac{S-l(n)}{1-l(n)}\right),
+\]</span></p>
+<p>where <span class="math inline">\(S\)</span> is the original Stringy05 score and <span class="math inline">\(S^*\)</span> is the rescaled score.</p>
+<p>Scores at or below the estimated Gaussian-noise cutoff become zero, while scores above the cutoff are rescaled to remain between zero and one.</p>
+<p>This is particularly useful for preprocessing because variable weights are calculated by summing pairwise scagnostic scores. Without rescaling, many small positive noise scores could accumulate and influence the relative merits of variables.</p>
+</section>
+<section id="comparing-original-and-rescaled-stringy05" class="level3">
+<h3 class="anchored" data-anchor-id="comparing-original-and-rescaled-stringy05">Comparing original and rescaled Stringy05</h3>
+<p>To illustrate the effect of rescaling, we generate eight independent Gaussian variables containing no underlying signal and apply preprocessing with and without rescaling.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
@@ -202,159 +305,289 @@ window.Quarto = {
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>n <span class="ot">&lt;-</span> <span class="dv">500</span></span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="dv">8</span></span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), <span class="at">ncol =</span> p))</span>
-<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(X) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"V"</span>, <span class="dv">1</span><span class="sc">:</span>p)</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>X_noise <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), <span class="at">ncol =</span> p))</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(X_noise) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"V"</span>, <span class="fu">seq_len</span>(p))</span>
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>t <span class="ot">&lt;-</span> <span class="fu">seq</span>(<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>, <span class="at">length.out =</span> n)</span>
-<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>X<span class="sc">$</span>V3 <span class="ot">&lt;-</span> t <span class="sc">+</span> <span class="fu">rnorm</span>(n, <span class="at">sd =</span> <span class="fl">0.005</span>)</span>
-<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>X<span class="sc">$</span>V4 <span class="ot">&lt;-</span> <span class="fu">sin</span>(<span class="dv">2</span> <span class="sc">*</span> pi <span class="sc">*</span> t) <span class="sc">+</span> <span class="fu">rnorm</span>(n, <span class="at">sd =</span> <span class="fl">0.005</span>)</span>
-<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(X, <span class="fu">aes</span>(V3, V4)) <span class="sc">+</span></span>
-<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
-<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>prep_raw <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  X_noise,</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">FALSE</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>prep_rescaled <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  X_noise,</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">TRUE</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="preprocessing_files/figure-html/unnamed-chunk-2-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
 </div>
-</div>
-</div>
-<p>The relationship is clearly visible when the correct variables are plotted, but it is hidden among the other dimensions.</p>
-<p>We apply preprocessing using rescaled Stringy05 index:</p>
+<p>We compare the original and rescaled scores for each variable pair.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>prep_signal <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  X,</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">binner =</span> <span class="cn">NULL</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">out.rm =</span> <span class="cn">FALSE</span></span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> prep_raw<span class="sc">$</span>pair_scores <span class="sc">|&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(var1, var2, <span class="at">raw =</span> value) <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    prep_rescaled<span class="sc">$</span>pair_scores <span class="sc">|&gt;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">select</span>(var1, var2, <span class="at">rescaled =</span> value),</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"var1"</span>, <span class="st">"var2"</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  )</span>
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(prep_signal<span class="sc">$</span>pair_scores, <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 10 × 4
-   var1  var2   score  rank
-   &lt;chr&gt; &lt;chr&gt;  &lt;dbl&gt; &lt;int&gt;
- 1 V3    V4    0.969      1
- 2 V1    V4    0.0997     2
- 3 V4    V8    0.0534     3
- 4 V4    V6    0.0473     4
- 5 V4    V7    0.0454     5
- 6 V3    V5    0.0445     6
- 7 V2    V4    0.0414     7
- 8 V4    V5    0.0357     8
- 9 V3    V8    0.0311     9
-10 V3    V7    0.0245    10</code></pre>
-</div>
-</div>
-<p>We can examine the ranking of the true signal directly:</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>signal_rank <span class="ot">&lt;-</span> prep_signal<span class="sc">$</span>pair_scores <span class="sc">|&gt;</span></span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(var1 <span class="sc">==</span> <span class="st">"V3"</span>, var2 <span class="sc">==</span> <span class="st">"V4"</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>signal_rank</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 1 × 4
-  var1  var2  score  rank
-  &lt;chr&gt; &lt;chr&gt; &lt;dbl&gt; &lt;int&gt;
-1 V3    V4    0.969     1</code></pre>
-</div>
-</div>
-<p>For this simulation, the sine-wave pair receives rank 1 out of 28 possible pairs.</p>
-<p>A high ranking indicates that preprocessing successfully prioritizes the hidden structure. However, this result depends on the pattern, noise level, and scagnostic used; recovering every interesting structure is not guaranteed.</p>
-</section>
-<section id="why-is-noise-rescaling-important" class="level2">
-<h2 class="anchored" data-anchor-id="why-is-noise-rescaling-important">Why is noise rescaling important?</h2>
-<p>A useful projection pursuit index (PPI) should assign high scores to interesting patterns and comparatively low scores to unstructured noise.</p>
-<p>This is particularly important in high-dimensional data, where exploring many projections can produce numerous approximately Gaussian bivariate views.</p>
-<p>The original Stringy05 index can assign positive scores to Gaussian noise. To account for this, we use a sample-size-dependent noise cutoff estimated from the 95th percentile of Gaussian simulations:</p>
-<p><span class="math display">\[
-l(n) = 0.05 + \frac{3.86}{\sqrt{n}}.
-\]</span></p>
-<p>The rescaled score is</p>
-<p><span class="math display">\[
-S^* = \max\left(0,\frac{S-l(n)}{1-l(n)}\right).
-\]</span></p>
-<p>Scores below the estimated cutoff become zero, while scores above it remain positive after rescaling.</p>
-<section id="comparing-original-and-rescaled-stringy05" class="level3">
-<h3 class="anchored" data-anchor-id="comparing-original-and-rescaled-stringy05">Comparing original and rescaled Stringy05</h3>
-<p>We generate eight independent Gaussian noise variables and evaluate both versions on exactly the same data.</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1050</span>)</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>X_noise <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">matrix</span>(<span class="fu">rnorm</span>(n <span class="sc">*</span> p), <span class="at">ncol =</span> p))</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(X_noise) <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"V"</span>, <span class="dv">1</span><span class="sc">:</span>p)</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>prep_raw <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
-<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  X_noise,</span>
-<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
-<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">binner =</span> <span class="cn">NULL</span>,</span>
-<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">out.rm =</span> <span class="cn">FALSE</span></span>
-<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>prep_rescaled <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
-<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>  X_noise,</span>
-<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
-<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">TRUE</span>,</span>
-<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">binner =</span> <span class="cn">NULL</span>,</span>
-<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">out.rm =</span> <span class="cn">FALSE</span></span>
-<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-</div>
-<p>Join the results to compare the two scores for each pair:</p>
-<div class="cell">
-<details class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>comparison <span class="ot">&lt;-</span> prep_raw<span class="sc">$</span>pair_scores <span class="sc">|&gt;</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(var1, var2, <span class="at">raw =</span> score) <span class="sc">|&gt;</span></span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    prep_rescaled<span class="sc">$</span>pair_scores <span class="sc">|&gt;</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">select</span>(var1, var2, <span class="at">rescaled =</span> score),</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"var1"</span>, <span class="st">"var2"</span>)</span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>comparison</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>comparison</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 28 × 4
    var1  var2    raw rescaled
    &lt;chr&gt; &lt;chr&gt; &lt;dbl&gt;    &lt;dbl&gt;
- 1 V2    V5    0.230  0.00900
- 2 V2    V4    0.228  0.00704
- 3 V1    V8    0.213  0      
- 4 V4    V7    0.209  0      
- 5 V2    V7    0.206  0      
- 6 V1    V7    0.202  0      
- 7 V1    V5    0.199  0      
- 8 V6    V8    0.196  0      
- 9 V6    V7    0.195  0      
-10 V2    V8    0.193  0      
+ 1 V4    V7    0.269  0.0597 
+ 2 V1    V4    0.258  0.0453 
+ 3 V1    V8    0.256  0.0428 
+ 4 V2    V4    0.244  0.0272 
+ 5 V2    V7    0.238  0.0195 
+ 6 V5    V7    0.231  0.0103 
+ 7 V2    V5    0.224  0.00136
+ 8 V2    V6    0.216  0      
+ 9 V2    V3    0.213  0      
+10 V5    V8    0.211  0      
 # ℹ 18 more rows</code></pre>
 </div>
 </div>
-<p>Rescaling suppresses scores that fall below the estimated Gaussian-noise threshold, reducing the prominence of these views. It does not guarantee that every noise view receives a zero score: the cutoff is calibrated for individual Gaussian views, and some noise pairs may exceed it by chance.</p>
-<p>Because all pairs have the same sample size, rescaling preserves their score ordering except where values are tied at zero.</p>
+<p>The effect of rescaling can also be visualised using the interactive scree plots.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_scree</span>(prep_raw) <span class="sc">|&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  plotly<span class="sc">::</span><span class="fu">layout</span>(<span class="at">title =</span> <span class="st">"Original Stringy05 scores"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="plotly html-widget html-fill-item" id="htmlwidget-96c24dc0ff5941190ffa" style="width:100%;height:464px;"></div>
+<script type="application/json" data-for="htmlwidget-96c24dc0ff5941190ffa">{"x":{"visdat":{"fa5a332a0c76":["function () ","plotlyVisDat"]},"cur_data":"fa5a332a0c76","attrs":{"fa5a332a0c76":{"x":{},"y":{},"mode":"lines","line":{"color":"#64748B"},"hoverinfo":"skip","showlegend":false,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"},"fa5a332a0c76.1":{"x":{},"y":{},"mode":"markers","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter","color":{},"colors":["#168F88","#94A3B8"],"marker":{"size":7},"text":{},"inherit":true}},"layout":{"margin":{"b":40,"l":60,"t":25,"r":10},"title":"Original Stringy05 scores","xaxis":{"domain":[0,1],"automargin":true,"title":"Ranked pair position"},"yaxis":{"domain":[0,1],"automargin":true,"title":"stringy05"},"hovermode":"closest","showlegend":true},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],"y":[0.26901554785408993,0.25782856773248924,0.255865761947137,0.24374846939320174,0.23780216958488531,0.23063412999015012,0.2236784129856588,0.21620296184439494,0.21284093286925448,0.21108550155519562,0.2100542450547517,0.20719633536516022,0.20711986445184224,0.20620777905072185,0.20513613611460629,0.20104432002781239,0.1997232594999698,0.19877428160208427,0.19856776518238006,0.19800774164933463,0.19392924599742276,0.18966744812119149,0.18477967415233809,0.18460486366925397,0.18370274356851599,0.17937003062602788,0.17471440015469444,0.17094652133318367],"mode":"lines","line":{"color":"#64748B"},"hoverinfo":["skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip"],"showlegend":false,"type":"scatter","marker":{"color":"rgba(31,119,180,1)","line":{"color":"rgba(31,119,180,1)"}},"error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[3,6,7,8,9,10,12,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],"y":[0.255865761947137,0.23063412999015012,0.2236784129856588,0.21620296184439494,0.21284093286925448,0.21108550155519562,0.20719633536516022,0.20620777905072185,0.20513613611460629,0.20104432002781239,0.1997232594999698,0.19877428160208427,0.19856776518238006,0.19800774164933463,0.19392924599742276,0.18966744812119149,0.18477967415233809,0.18460486366925397,0.18370274356851599,0.17937003062602788,0.17471440015469444,0.17094652133318367],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":["text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text"],"showlegend":true,"type":"scatter","marker":{"color":"rgba(102,194,165,1)","size":7,"line":{"color":"rgba(102,194,165,1)"}},"text":["Pair: V1 - V8<br>Rank: 3<br>stringy05: 0.2559<br>Status: Not selected","Pair: V5 - V7<br>Rank: 6<br>stringy05: 0.2306<br>Status: Not selected","Pair: V2 - V5<br>Rank: 7<br>stringy05: 0.2237<br>Status: Not selected","Pair: V2 - V6<br>Rank: 8<br>stringy05: 0.2162<br>Status: Not selected","Pair: V2 - V3<br>Rank: 9<br>stringy05: 0.2128<br>Status: Not selected","Pair: V5 - V8<br>Rank: 10<br>stringy05: 0.2111<br>Status: Not selected","Pair: V3 - V4<br>Rank: 12<br>stringy05: 0.2072<br>Status: Not selected","Pair: V7 - V8<br>Rank: 14<br>stringy05: 0.2062<br>Status: Not selected","Pair: V3 - V7<br>Rank: 15<br>stringy05: 0.2051<br>Status: Not selected","Pair: V3 - V6<br>Rank: 16<br>stringy05: 0.201<br>Status: Not selected","Pair: V4 - V6<br>Rank: 17<br>stringy05: 0.1997<br>Status: Not selected","Pair: V1 - V5<br>Rank: 18<br>stringy05: 0.1988<br>Status: Not selected","Pair: V6 - V8<br>Rank: 19<br>stringy05: 0.1986<br>Status: Not selected","Pair: V3 - V5<br>Rank: 20<br>stringy05: 0.198<br>Status: Not selected","Pair: V2 - V8<br>Rank: 21<br>stringy05: 0.1939<br>Status: Not selected","Pair: V4 - V5<br>Rank: 22<br>stringy05: 0.1897<br>Status: Not selected","Pair: V3 - V8<br>Rank: 23<br>stringy05: 0.1848<br>Status: Not selected","Pair: V1 - V3<br>Rank: 24<br>stringy05: 0.1846<br>Status: Not selected","Pair: V5 - V6<br>Rank: 25<br>stringy05: 0.1837<br>Status: Not selected","Pair: V4 - V8<br>Rank: 26<br>stringy05: 0.1794<br>Status: Not selected","Pair: V1 - V6<br>Rank: 27<br>stringy05: 0.1747<br>Status: Not selected","Pair: V6 - V7<br>Rank: 28<br>stringy05: 0.1709<br>Status: Not selected"],"name":"Not selected","textfont":{"color":"rgba(102,194,165,1)"},"error_y":{"color":"rgba(102,194,165,1)"},"error_x":{"color":"rgba(102,194,165,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[1,2,4,5,11,13],"y":[0.26901554785408993,0.25782856773248924,0.24374846939320174,0.23780216958488531,0.2100542450547517,0.20711986445184224],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":["text","text","text","text","text","text"],"showlegend":true,"type":"scatter","marker":{"color":"rgba(141,160,203,1)","size":7,"line":{"color":"rgba(141,160,203,1)"}},"text":["Pair: V4 - V7<br>Rank: 1<br>stringy05: 0.269<br>Status: Selected","Pair: V1 - V4<br>Rank: 2<br>stringy05: 0.2578<br>Status: Selected","Pair: V2 - V4<br>Rank: 4<br>stringy05: 0.2437<br>Status: Selected","Pair: V2 - V7<br>Rank: 5<br>stringy05: 0.2378<br>Status: Selected","Pair: V1 - V7<br>Rank: 11<br>stringy05: 0.2101<br>Status: Selected","Pair: V1 - V2<br>Rank: 13<br>stringy05: 0.2071<br>Status: Selected"],"name":"Selected","textfont":{"color":"rgba(141,160,203,1)"},"error_y":{"color":"rgba(141,160,203,1)"},"error_x":{"color":"rgba(141,160,203,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":[]}</script>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_scree</span>(prep_rescaled) <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  plotly<span class="sc">::</span><span class="fu">layout</span>(<span class="at">title =</span> <span class="st">"Rescaled Stringy05 scores"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="plotly html-widget html-fill-item" id="htmlwidget-bc73984838d50eed121e" style="width:100%;height:464px;"></div>
+<script type="application/json" data-for="htmlwidget-bc73984838d50eed121e">{"x":{"visdat":{"fa5a6e06cc93":["function () ","plotlyVisDat"]},"cur_data":"fa5a6e06cc93","attrs":{"fa5a6e06cc93":{"x":{},"y":{},"mode":"lines","line":{"color":"#64748B"},"hoverinfo":"skip","showlegend":false,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"},"fa5a6e06cc93.1":{"x":{},"y":{},"mode":"markers","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter","color":{},"colors":["#168F88","#94A3B8"],"marker":{"size":7},"text":{},"inherit":true}},"layout":{"margin":{"b":40,"l":60,"t":25,"r":10},"title":"Rescaled Stringy05 scores","xaxis":{"domain":[0,1],"automargin":true,"title":"Ranked pair position"},"yaxis":{"domain":[0,1],"automargin":true,"title":"stringy05"},"hovermode":"closest","showlegend":false},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],"y":[0.05967656155840817,0.045285859289926067,0.042760946099697147,0.027173508958633661,0.01952431058601959,0.010303491157070287,0.0013557991626797238,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"mode":"lines","line":{"color":"#64748B"},"hoverinfo":["skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip"],"showlegend":false,"type":"scatter","marker":{"color":"rgba(31,119,180,1)","line":{"color":"rgba(31,119,180,1)"}},"error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],"y":[0.05967656155840817,0.045285859289926067,0.042760946099697147,0.027173508958633661,0.01952431058601959,0.010303491157070287,0.0013557991626797238,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":["text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text"],"showlegend":true,"type":"scatter","marker":{"color":"rgba(252,141,98,1)","size":7,"line":{"color":"rgba(252,141,98,1)"}},"text":["Pair: V4 - V7<br>Rank: 1<br>stringy05: 0.0597<br>Status: Not selected","Pair: V1 - V4<br>Rank: 2<br>stringy05: 0.0453<br>Status: Not selected","Pair: V1 - V8<br>Rank: 3<br>stringy05: 0.0428<br>Status: Not selected","Pair: V2 - V4<br>Rank: 4<br>stringy05: 0.0272<br>Status: Not selected","Pair: V2 - V7<br>Rank: 5<br>stringy05: 0.0195<br>Status: Not selected","Pair: V5 - V7<br>Rank: 6<br>stringy05: 0.0103<br>Status: Not selected","Pair: V2 - V5<br>Rank: 7<br>stringy05: 0.0014<br>Status: Not selected","Pair: V1 - V2<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V1 - V3<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V1 - V5<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V1 - V6<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V1 - V7<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V2 - V3<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V2 - V6<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V2 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V3 - V4<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V3 - V5<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V3 - V6<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V3 - V7<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V3 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V4 - V5<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V4 - V6<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V4 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V5 - V6<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V5 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V6 - V7<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V6 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected","Pair: V7 - V8<br>Rank: 8<br>stringy05: 0<br>Status: Not selected"],"name":"Not selected","textfont":{"color":"rgba(252,141,98,1)"},"error_y":{"color":"rgba(252,141,98,1)"},"error_x":{"color":"rgba(252,141,98,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":[]}</script>
+</div>
+</div>
+<p>Rescaling suppresses weak noise scores, reducing their contribution to variable weights and allowing stronger relationships to stand out more clearly.</p>
+<p>For these reasons, we use <code>rescale = TRUE</code> in most of the following examples to reduce the influence of Gaussian noise when identifying promising variables and projections.</p>
 </section>
+</section>
+<section id="example-1-finding-interesting-views-in-simple_stringy" class="level2">
+<h2 class="anchored" data-anchor-id="example-1-finding-interesting-views-in-simple_stringy">Example 1: Finding interesting views in <code>simple_stringy</code></h2>
+<p>We next use the built-in <code>simple_stringy</code> dataset to demonstrate how preprocessing helps explore pairwise structures without running an optimiser.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  simple_stringy,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">scag =</span> <span class="st">"stringy05"</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">rescale =</span> <span class="cn">TRUE</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(result<span class="sc">$</span>pair_scores)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 6 × 4
+  var1  var2   value  rank
+  &lt;chr&gt; &lt;chr&gt;  &lt;dbl&gt; &lt;int&gt;
+1 x1    x2    0.985      1
+2 x3    x4    0.0627     2
+3 x2    x3    0.0412     3
+4 x2    x4    0.0350     4
+5 x1    x3    0          5
+6 x1    x4    0          5</code></pre>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>result<span class="sc">$</span>variable_scores</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 4 × 5
+  variable weight relative_merit  rank selected
+  &lt;chr&gt;     &lt;dbl&gt;          &lt;dbl&gt; &lt;int&gt; &lt;lgl&gt;   
+1 x2       1.06           0.472      1 TRUE    
+2 x1       0.985          0.438      2 TRUE    
+3 x3       0.104          0.0462     3 FALSE   
+4 x4       0.0977         0.0435     4 FALSE   </code></pre>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>result<span class="sc">$</span>selected_vars</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "x2" "x1"</code></pre>
+</div>
+</div>
+<p>The pair scores identify the most promising coordinate views, while the variable scores summarise how much each variable contributes across all pairs. Rescaling Stringy05 helps account for its sample-size-dependent noise baseline.</p>
+<p>The highest-scoring pair can be inspected directly:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>best <span class="ot">&lt;-</span> result<span class="sc">$</span>pair_scores[<span class="dv">1</span>, ]</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(simple_stringy, <span class="fu">aes</span>(<span class="at">x =</span> .data[[best<span class="sc">$</span>var1]],</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>                           <span class="at">y =</span> .data[[best<span class="sc">$</span>var2]])) <span class="sc">+</span></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> best<span class="sc">$</span>var1, <span class="at">y =</span> best<span class="sc">$</span>var2,</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>       <span class="at">title =</span> <span class="st">"Highest-scoring pairwise view"</span>) <span class="sc">+</span></span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_bw</span>() <span class="sc">+</span></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">aspect.ratio =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-7-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<section id="visualising-the-preprocessing-results" class="level3">
+<h3 class="anchored" data-anchor-id="visualising-the-preprocessing-results">Visualising the preprocessing results</h3>
+<p>Three complementary plots help explain the results.</p>
+<p><strong>Interactive scree plot.</strong> Scores are ordered from highest to lowest. Hover over a point to inspect the pair, its rank, score and selection status.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_scree</span>(result)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="plotly html-widget html-fill-item" id="htmlwidget-2966eb4da6c37f34ddc2" style="width:100%;height:464px;"></div>
+<script type="application/json" data-for="htmlwidget-2966eb4da6c37f34ddc2">{"x":{"visdat":{"fa5a11423eac":["function () ","plotlyVisDat"]},"cur_data":"fa5a11423eac","attrs":{"fa5a11423eac":{"x":{},"y":{},"mode":"lines","line":{"color":"#64748B"},"hoverinfo":"skip","showlegend":false,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"},"fa5a11423eac.1":{"x":{},"y":{},"mode":"markers","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter","color":{},"colors":["#168F88","#94A3B8"],"marker":{"size":7},"text":{},"inherit":true}},"layout":{"margin":{"b":40,"l":60,"t":25,"r":10},"title":"Pairwise scagnostic scree plot","xaxis":{"domain":[0,1],"automargin":true,"title":"Ranked pair position"},"yaxis":{"domain":[0,1],"automargin":true,"title":"stringy05"},"hovermode":"closest","showlegend":true},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[1,2,3,4,5,6],"y":[0.9845553087977803,0.062663938003106864,0.041228468604730444,0.035024178182701718,0,0],"mode":"lines","line":{"color":"#64748B"},"hoverinfo":["skip","skip","skip","skip","skip","skip"],"showlegend":false,"type":"scatter","marker":{"color":"rgba(31,119,180,1)","line":{"color":"rgba(31,119,180,1)"}},"error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[2,3,4,5,6],"y":[0.062663938003106864,0.041228468604730444,0.035024178182701718,0,0],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":["text","text","text","text","text"],"showlegend":true,"type":"scatter","marker":{"color":"rgba(102,194,165,1)","size":7,"line":{"color":"rgba(102,194,165,1)"}},"text":["Pair: x3 - x4<br>Rank: 2<br>stringy05: 0.0627<br>Status: Not selected","Pair: x2 - x3<br>Rank: 3<br>stringy05: 0.0412<br>Status: Not selected","Pair: x2 - x4<br>Rank: 4<br>stringy05: 0.035<br>Status: Not selected","Pair: x1 - x3<br>Rank: 5<br>stringy05: 0<br>Status: Not selected","Pair: x1 - x4<br>Rank: 5<br>stringy05: 0<br>Status: Not selected"],"name":"Not selected","textfont":{"color":"rgba(102,194,165,1)"},"error_y":{"color":"rgba(102,194,165,1)"},"error_x":{"color":"rgba(102,194,165,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[1],"y":[0.9845553087977803],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"type":"scatter","marker":{"color":"rgba(141,160,203,1)","size":7,"line":{"color":"rgba(141,160,203,1)"}},"text":"Pair: x1 - x2<br>Rank: 1<br>stringy05: 0.9846<br>Status: Selected","name":"Selected","textfont":{"color":"rgba(141,160,203,1)"},"error_y":{"color":"rgba(141,160,203,1)"},"error_x":{"color":"rgba(141,160,203,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":[]}</script>
+</div>
+</div>
+<p><strong>UpSet plot.</strong> The bars represent the highest pairwise scores, and the connected dots identify the two variables in each pair. Variables are ordered by relative merit, making it easier to see which variables repeatedly participate in interesting views.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_upset</span>(result, <span class="at">top_n =</span> <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-9-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p><strong>Network plot.</strong> Variables are represented by nodes and positive-scoring pairs by edges. Larger nodes indicate higher relative merits, thicker edges indicate higher pairwise scores, and colours distinguish retained variables and pairs from other ones.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">918</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">any</span>(result<span class="sc">$</span>pair_scores<span class="sc">$</span>value <span class="sc">&gt;</span> <span class="dv">0</span>)) {</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">plot_scag_network</span>(result, <span class="at">top_n =</span> <span class="dv">10</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-10-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The <code>top_n</code> argument limits the displayed pairs in the UpSet and network plots, not the pairs used to calculate variable merits.</p>
+</section>
+</section>
+<section id="example-2-preprocessing-before-projection-pursuit" class="level2">
+<h2 class="anchored" data-anchor-id="example-2-preprocessing-before-projection-pursuit">Example 2: Preprocessing before projection pursuit</h2>
+<p>The <code>gen_hidden_stringy()</code> function generates data with a known nonlinear structure hidden by an orthogonal rotation. Here, a cubic pattern is mixed across four variables, and six additional Gaussian nuisance variables are included.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>X <span class="ot">&lt;-</span> <span class="fu">gen_hidden_stringy</span>(</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">n =</span> <span class="dv">500</span>, <span class="at">p =</span> <span class="dv">10</span>, <span class="at">pattern =</span> <span class="st">"cubic"</span>,</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">theta =</span> pi <span class="sc">/</span> <span class="dv">36</span>, <span class="at">seed =</span> <span class="dv">918</span></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>hidden <span class="ot">&lt;-</span> <span class="fu">scag_preprocess</span>(X, <span class="at">scag =</span> <span class="st">"stringy05"</span>, <span class="at">rescale =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>hidden<span class="sc">$</span>variable_scores</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 10 × 5
+   variable weight relative_merit  rank selected
+   &lt;chr&gt;     &lt;dbl&gt;          &lt;dbl&gt; &lt;int&gt; &lt;lgl&gt;   
+ 1 x2       0.668          0.321      1 TRUE    
+ 2 x1       0.572          0.274      2 TRUE    
+ 3 x9       0.212          0.101      3 FALSE   
+ 4 x8       0.143          0.0684     4 FALSE   
+ 5 x3       0.106          0.0506     5 FALSE   
+ 6 x10      0.0870         0.0418     6 FALSE   
+ 7 x4       0.0846         0.0406     7 FALSE   
+ 8 x6       0.0846         0.0406     8 FALSE   
+ 9 x7       0.0767         0.0368     9 FALSE   
+10 x5       0.0516         0.0248    10 FALSE   </code></pre>
+</div>
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>hidden<span class="sc">$</span>selected_vars</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "x2" "x1"</code></pre>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_scree</span>(hidden)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div class="plotly html-widget html-fill-item" id="htmlwidget-e3f0937f1f216a06b4f0" style="width:100%;height:464px;"></div>
+<script type="application/json" data-for="htmlwidget-e3f0937f1f216a06b4f0">{"x":{"visdat":{"fa5a7ed54741":["function () ","plotlyVisDat"]},"cur_data":"fa5a7ed54741","attrs":{"fa5a7ed54741":{"x":{},"y":{},"mode":"lines","line":{"color":"#64748B"},"hoverinfo":"skip","showlegend":false,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter"},"fa5a7ed54741.1":{"x":{},"y":{},"mode":"markers","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"alpha_stroke":1,"sizes":[10,100],"spans":[1,20],"type":"scatter","color":{},"colors":["#168F88","#94A3B8"],"marker":{"size":7},"text":{},"inherit":true}},"layout":{"margin":{"b":40,"l":60,"t":25,"r":10},"title":"Pairwise scagnostic scree plot","xaxis":{"domain":[0,1],"automargin":true,"title":"Ranked pair position"},"yaxis":{"domain":[0,1],"automargin":true,"title":"stringy05"},"hovermode":"closest","showlegend":true},"source":"A","config":{"modeBarButtonsToAdd":["hoverclosest","hovercompare"],"showSendToCloud":false},"data":[{"x":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45],"y":[0.44451278412019801,0.090434508516032061,0.080944899681055685,0.070846845973717792,0.069095129978213543,0.052219437233362753,0.049431216991120158,0.037364613332383514,0.035147918019727872,0.021256627583283616,0.01937237907650103,0.015529458400136212,0.01427231142469626,0.013512032036270823,0.011331820404082251,0.0079267012502793211,0.0060930388310212677,0.0029741487490607668,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"mode":"lines","line":{"color":"#64748B"},"hoverinfo":["skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip","skip"],"showlegend":false,"type":"scatter","marker":{"color":"rgba(31,119,180,1)","line":{"color":"rgba(31,119,180,1)"}},"error_y":{"color":"rgba(31,119,180,1)"},"error_x":{"color":"rgba(31,119,180,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45],"y":[0.090434508516032061,0.080944899681055685,0.070846845973717792,0.069095129978213543,0.052219437233362753,0.049431216991120158,0.037364613332383514,0.035147918019727872,0.021256627583283616,0.01937237907650103,0.015529458400136212,0.01427231142469626,0.013512032036270823,0.011331820404082251,0.0079267012502793211,0.0060930388310212677,0.0029741487490607668,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":["text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text","text"],"showlegend":true,"type":"scatter","marker":{"color":"rgba(102,194,165,1)","size":7,"line":{"color":"rgba(102,194,165,1)"}},"text":["Pair: x8 - x9<br>Rank: 2<br>stringy05: 0.0904<br>Status: Not selected","Pair: x2 - x10<br>Rank: 3<br>stringy05: 0.0809<br>Status: Not selected","Pair: x1 - x9<br>Rank: 4<br>stringy05: 0.0708<br>Status: Not selected","Pair: x2 - x4<br>Rank: 5<br>stringy05: 0.0691<br>Status: Not selected","Pair: x3 - x8<br>Rank: 6<br>stringy05: 0.0522<br>Status: Not selected","Pair: x2 - x6<br>Rank: 7<br>stringy05: 0.0494<br>Status: Not selected","Pair: x1 - x5<br>Rank: 8<br>stringy05: 0.0374<br>Status: Not selected","Pair: x6 - x7<br>Rank: 9<br>stringy05: 0.0351<br>Status: Not selected","Pair: x2 - x9<br>Rank: 10<br>stringy05: 0.0213<br>Status: Not selected","Pair: x3 - x7<br>Rank: 11<br>stringy05: 0.0194<br>Status: Not selected","Pair: x4 - x9<br>Rank: 12<br>stringy05: 0.0155<br>Status: Not selected","Pair: x5 - x7<br>Rank: 13<br>stringy05: 0.0143<br>Status: Not selected","Pair: x3 - x9<br>Rank: 14<br>stringy05: 0.0135<br>Status: Not selected","Pair: x1 - x3<br>Rank: 15<br>stringy05: 0.0113<br>Status: Not selected","Pair: x1 - x7<br>Rank: 16<br>stringy05: 0.0079<br>Status: Not selected","Pair: x3 - x10<br>Rank: 17<br>stringy05: 0.0061<br>Status: Not selected","Pair: x2 - x3<br>Rank: 18<br>stringy05: 0.003<br>Status: Not selected","Pair: x1 - x4<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x1 - x6<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x1 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x1 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x2 - x5<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x2 - x7<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x2 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x3 - x4<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x3 - x5<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x3 - x6<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x4 - x5<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x4 - x6<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x4 - x7<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x4 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x4 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x5 - x6<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x5 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x5 - x9<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x5 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x6 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x6 - x9<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x6 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x7 - x8<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x7 - x9<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x7 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x8 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected","Pair: x9 - x10<br>Rank: 19<br>stringy05: 0<br>Status: Not selected"],"name":"Not selected","textfont":{"color":"rgba(102,194,165,1)"},"error_y":{"color":"rgba(102,194,165,1)"},"error_x":{"color":"rgba(102,194,165,1)"},"xaxis":"x","yaxis":"y","frame":null},{"x":[1],"y":[0.44451278412019801],"mode":"markers+lines","line":{"color":"#64748B"},"hoverinfo":"text","showlegend":true,"type":"scatter","marker":{"color":"rgba(141,160,203,1)","size":7,"line":{"color":"rgba(141,160,203,1)"}},"text":"Pair: x1 - x2<br>Rank: 1<br>stringy05: 0.4445<br>Status: Selected","name":"Selected","textfont":{"color":"rgba(141,160,203,1)"},"error_y":{"color":"rgba(141,160,203,1)"},"error_x":{"color":"rgba(141,160,203,1)"},"xaxis":"x","yaxis":"y","frame":null}],"highlight":{"on":"plotly_click","persistent":false,"dynamic":false,"selectize":false,"opacityDim":0.20000000000000001,"selected":{"opacity":1},"debounce":0},"shinyEvents":["plotly_hover","plotly_click","plotly_selected","plotly_relayout","plotly_brushed","plotly_brushing","plotly_clickannotation","plotly_doubleclick","plotly_deselect","plotly_afterplot","plotly_sunburstclick"],"base_url":"https://plot.ly"},"evals":[],"jsHooks":[]}</script>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="fu">plot_scag_upset</span>(hidden, <span class="at">top_n =</span> <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-13-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">918</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">any</span>(hidden<span class="sc">$</span>pair_scores<span class="sc">$</span>value <span class="sc">&gt;</span> <span class="dv">0</span>)) {</span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">plot_scag_network</span>(hidden, <span class="at">top_n =</span> <span class="dv">10</span>)</span>
+<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="preprocessing_files/figure-html/unnamed-chunk-14-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="two-ways-to-use-preprocessing-before-optimisation" class="level2">
+<h2 class="anchored" data-anchor-id="two-ways-to-use-preprocessing-before-optimisation"><strong>Two ways to use preprocessing before optimisation</strong></h2>
+<p>Preprocessing results can be used in two complementary ways:</p>
+<ul>
+<li><strong>Reduce the search space:</strong> retain only the selected variables, provided there are enough dimensions for the intended projection.</li>
+<li><strong>Warm-start the search:</strong> use the supplied orthonormal initial bases as promising starting projections for the optimiser in the original high-dimensional space.</li>
+</ul>
+<p><strong>These strategies can be used independently or together to guide the optimisation towards interesting structures.</strong></p>
 </section>
 <section id="implications-for-projection-pursuit" class="level2">
-<h2 class="anchored" data-anchor-id="implications-for-projection-pursuit">Implications for projection pursuit</h2>
-<p>These experiments illustrate two complementary goals of preprocessing: prioritizing structured variable pairs and suppressing the scores of unstructured Gaussian views.</p>
-<p>In projection pursuit, assigning low scores to noise-like views may reduce their attractiveness to an optimizer, allowing more search effort to be directed toward interesting structures. The highest-ranked pairs could also provide informed starting projections.</p>
-<p>However, pairwise preprocessing considers only coordinate-aligned views. Interesting structures may exist in combinations of variables that are not apparent in any original pair. Therefore, pair rankings are intended to guide, rather than replace, the optimizer’s search.</p>
-<p>Whether preprocessing improves optimization speed and recovery will be evaluated separately through repeated simulations.</p>
+<h2 class="anchored" data-anchor-id="implications-for-projection-pursuit"><strong>Implications for projection pursuit</strong></h2>
+<p>Scagnostic-based preprocessing provides a practical link between exploratory data analysis and projection pursuit. Pairwise scores identify promising views, relative merits highlight informative variables, and the initial orthonormal bases provide a <strong>warm start for optimisation</strong>.</p>
+<p>While reducing dimensionality can improve computational efficiency, it may also remove variables necessary to recover hidden structures. Warm-starting the optimiser in the original high-dimensional space avoids this risk while guiding the search towards promising projections.</p>
+<p>Preprocessing is intended to guide, rather than replace, optimisation. Its potential benefits in improving optimisation speed and structure recovery should be evaluated through repeated simulations.</p>
 </section>
 
 </main>
